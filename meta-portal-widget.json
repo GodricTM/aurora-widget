@@ -1,0 +1,16 @@
+{
+  "name": "Aurora",
+  "description": "A living aurora - drifting curtains of light over a twinkling starfield. Pure ambient.",
+  "entry": "index.html",
+  "dwellSec": 60,
+  "aspect": "16:9",
+  "category": "Ambient",
+  "author": "GodricTM",
+  "screenshots": ["screenshot.png"],
+  "config": [
+    { "key": "palette", "type": "select", "label": "Palette",
+      "options": ["green", "purple", "pink", "fire"], "default": "green" }
+  ],
+  "urlParams": { "palette": "{palette}" },
+  "permissions": []
+}

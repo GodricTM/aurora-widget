@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Aurora</title>
+<style>
+  * { margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #03040a; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+<script>
+  const qs = new URLSearchParams(location.search);
+  const PALETTES = {
+    green:  ["#1bffa6", "#22d3a0", "#0a8f6e", "#7af9c6"],
+    purple: ["#9b6bff", "#5d8bff", "#c06bff", "#6effd8"],
+    pink:   ["#ff6bd0", "#ff9b6b", "#b06bff", "#6bd0ff"],
+    fire:   ["#ffb24a", "#ff6a3d", "#ffd66b", "#ff4d6d"],
+  };
+  const pal = PALETTES[(qs.get("palette") || "green").toLowerCase()] || PALETTES.green;
+
+  const c = document.getElementById("c"), ctx = c.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+  let W, H;
+  function resize() { W = c.width = innerWidth * dpr; H = c.height = innerHeight * dpr; }
+  resize(); addEventListener("resize", resize);
+
+  // Stars (static layer, drawn each frame under the aurora).
+  const stars = Array.from({ length: 220 }, () => ({
+    x: Math.random(), y: Math.random() * 0.85, r: Math.random() * 1.4 + 0.2,
+    tw: Math.random() * Math.PI * 2,
+  }));
+
+  // Aurora curtains: stacked sine bands that drift and breathe.
+  const bands = pal.map((col, i) => ({
+    col, base: 0.32 + i * 0.12, amp: 0.05 + Math.random() * 0.06,
+    freq: 1.1 + Math.random() * 1.4, speed: 0.06 + Math.random() * 0.09,
+    phase: Math.random() * 10, thick: 0.16 + Math.random() * 0.12,
+  }));
+
+  function hex(col, a) {
+    const n = parseInt(col.slice(1), 16);
+    return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+  }
+
+  let last = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (t - last < 33) return;            // cap ~30fps for the Portal
+    const dt = (t - last) / 1000; last = t;
+    const time = t / 1000;
+
+    ctx.fillStyle = "#03040a"; ctx.fillRect(0, 0, W, H);
+
+    // stars
+    for (const s of stars) {
+      const a = 0.4 + 0.6 * Math.abs(Math.sin(s.tw + time * 0.8));
+      ctx.fillStyle = `rgba(220,228,255,${a})`;
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r * dpr, 0, 7); ctx.fill();
+    }
+
+    // aurora — additive glow
+    ctx.globalCompositeOperation = "lighter";
+    for (const b of bands) {
+      const yBase = b.base * H;
+      const steps = 70;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const x = (i / steps) * W;
+        const u = i / steps;
+        const y = yBase
+          + Math.sin(u * Math.PI * b.freq + time * b.speed * 6 + b.phase) * b.amp * H
+          + Math.sin(u * Math.PI * 6 + time * 0.4) * 0.012 * H;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      // draw vertical glow gradient curtain along the path
+      const g = ctx.createLinearGradient(0, yBase - b.thick * H, 0, yBase + b.thick * H * 1.6);
+      g.addColorStop(0, hex(b.col, 0));
+      g.addColorStop(0.45, hex(b.col, 0.5));
+      g.addColorStop(1, hex(b.col, 0));
+      ctx.lineWidth = b.thick * H;
+      ctx.strokeStyle = g;
+      ctx.lineCap = "round";
+      ctx.shadowColor = hex(b.col, 0.7);
+      ctx.shadowBlur = 40 * dpr;
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalCompositeOperation = "source-over";
+
+    // ground glow
+    const gg = ctx.createLinearGradient(0, H * 0.7, 0, H);
+    gg.addColorStop(0, "rgba(10,30,30,0)");
+    gg.addColorStop(1, hex(pal[0], 0.10));
+    ctx.fillStyle = gg; ctx.fillRect(0, H * 0.7, W, H * 0.3);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
